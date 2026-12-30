@@ -28,91 +28,122 @@
 </script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;font-family:sans-serif;background:#111;color:#fff;display:flex;justify-content:center}
-#app{width:100%;max-width:520px;min-height:100dvh;padding:12px;display:flex;flex-direction:column;gap:10px}
-h1{font-size:24px;margin:0}
-.note{color:#aaa;font-size:14px}
-canvas{width:100%;background:#1c1c1c;border-radius:16px;min-height:300px;touch-action:none}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-button,label.btn{border:0;border-radius:14px;padding:13px 8px;font-size:16px;font-weight:700;flex:1;text-align:center;cursor:pointer;background:#2a2a2a;color:#fff}
-.green{background:#30d158;color:#000}
-.blue{background:#0a84ff;color:#fff}
-.pink{background:#ff5c8a;color:#fff}
-input[type=file]{display:none}
-input[type=text]{width:100%;background:#2a2a2a;color:#fff;border:0;border-radius:12px;padding:13px;font-size:17px}
-.tabs{display:flex;gap:6px}
-.tabs button{padding:11px 4px;font-size:15px}
-.tabs button.on{background:#ff5c8a;color:#fff}
-.panel{display:none;flex-direction:column;gap:10px}
+body{margin:0;font-family:sans-serif;background:#000;color:#fff;display:flex;justify-content:center}
+#app{width:100%;max-width:520px;height:100dvh;display:flex;flex-direction:column;background:#000;position:relative;overflow:hidden}
+#previewWrap{flex:1;position:relative;display:flex;align-items:center;justify-content:center;background:#000;min-height:0}
+canvas{width:100%;height:100%;object-fit:contain;background:#111;touch-action:none}
+#topBar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:14px 16px;z-index:5}
+#topBar .group{display:flex;gap:18px}
+.iconBtn{background:none;border:0;color:#fff;font-size:22px;padding:4px;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+#status{position:absolute;top:56px;left:0;right:0;text-align:center;color:#fff;font-size:14px;text-shadow:0 1px 4px rgba(0,0,0,.9);z-index:5;pointer-events:none}
+#sideBar{position:absolute;right:12px;top:34%;display:flex;flex-direction:column;gap:16px;z-index:5}
+#sideBar button{background:rgba(0,0,0,.35);border:0;color:#fff;width:44px;height:44px;border-radius:50%;font-size:20px}
+#bottom{background:#000;padding:8px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.tabs{display:flex;justify-content:space-around}
+.tabs button{background:none;border:0;color:#999;font-size:14px;font-weight:700;padding:6px 4px}
+.tabs button.on{color:#fff}
+.tabs button.on::after{content:"";display:block;width:5px;height:5px;border-radius:50%;background:#ff5c8a;margin:3px auto 0}
+.panel{display:none;flex-direction:column;gap:8px;min-height:86px;justify-content:center}
 .panel.on{display:flex}
-.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-.chips button{flex:none;padding:12px 16px}
-.chips button.on{background:#ff5c8a}
-.stickers{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.stickers button{font-size:28px;padding:10px 0;background:#1c1c1c}
-.slider{display:flex;align-items:center;gap:10px;font-size:15px}
-.slider span{width:64px;flex:none}
-.slider input{flex:1}
-#status{text-align:center;color:#ccc;font-size:15px}
+.chips{display:flex;gap:12px;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;width:58px;height:58px;border-radius:50%;border:2px solid transparent;background:linear-gradient(135deg,#ffd1dc,#a8d8ff);color:#333;font-size:12px;font-weight:700;padding:0}
+.chips button.on{border-color:#ff5c8a;color:#000}
+.stickers{display:flex;gap:10px;overflow-x:auto;padding:4px 2px;scrollbar-width:none}
+.stickers::-webkit-scrollbar{display:none}
+.stickers button{flex:none;width:54px;height:54px;border-radius:16px;border:0;background:#1c1c1c;font-size:28px}
+.slider{display:flex;align-items:center;gap:10px;font-size:14px;color:#ddd}
+.slider span{width:70px;flex:none}
+.slider input{flex:1;accent-color:#ff5c8a}
+.row{display:flex;gap:8px}
+.row button{flex:1;background:#1c1c1c;color:#fff;border:0;border-radius:12px;padding:11px 6px;font-size:14px;font-weight:700}
+input[type=file]{display:none}
+input[type=text]{width:100%;background:#1c1c1c;color:#fff;border:0;border-radius:12px;padding:12px;font-size:16px}
+#shutterRow{display:flex;align-items:center;justify-content:space-between;padding:2px 18px 0}
+#galleryBtn{width:46px;height:46px;border-radius:12px;background:#1c1c1c;border:2px solid #444;color:#fff;font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#shutter{width:72px;height:72px;border-radius:50%;background:#fff;border:5px solid rgba(255,255,255,.45);outline:3px solid #fff;outline-offset:2px;cursor:pointer}
+#shutter:active{transform:scale(.94)}
+#flipBtn{width:46px;height:46px;border-radius:50%;background:#1c1c1c;border:0;color:#fff;font-size:22px;cursor:pointer}
+.shutterLabel{font-size:11px;color:#999;text-align:center;margin-top:2px}
 </style>
 </head>
 <body>
 <div id="app">
-  <h1>사진 꾸미기</h1>
-  <div class="note">사진은 이 기기에서만 처리해요. 스티커와 글자는 손가락으로 끌어서 옮길 수 있어요.</div>
-  <canvas id="cv" width="800" height="800"></canvas>
-  <div id="status">사진을 올리거나 찍어보세요</div>
-  <div class="row">
-    <label class="btn green" for="fileInput">사진 올리기</label>
-    <label class="btn blue" for="cameraInput">사진 찍기</label>
-    <button class="pink" id="saveBtn">저장</button>
-  </div>
-  <input type="file" id="fileInput" accept="image/*">
-  <input type="file" id="cameraInput" accept="image/*" capture="environment">
-
-  <div class="tabs">
-    <button data-tab="filter" class="on">필터</button>
-    <button data-tab="beauty">보정</button>
-    <button data-tab="sticker">스티커</button>
-    <button data-tab="text">글자</button>
-    <button data-tab="frame">프레임</button>
-  </div>
-
-  <div class="panel on" id="panel-filter">
-    <div class="chips" id="filterChips"></div>
-    <div class="slider"><span>필터 세기</span><input type="range" id="filterAmt" min="0" max="100" value="100"></div>
-  </div>
-
-  <div class="panel" id="panel-beauty">
-    <div class="slider"><span>피부 보정</span><input type="range" id="smooth" min="0" max="100" value="0"></div>
-    <div class="slider"><span>밝기</span><input type="range" id="bright" min="50" max="150" value="100"></div>
-    <div class="slider"><span>대비</span><input type="range" id="contrast" min="50" max="150" value="100"></div>
-    <div class="slider"><span>채도</span><input type="range" id="saturate" min="0" max="200" value="100"></div>
-    <div class="row">
-      <button id="rotateBtn">돌리기</button>
-      <button id="resetBtn">처음으로</button>
+  <div id="previewWrap">
+    <canvas id="cv" width="800" height="800"></canvas>
+    <div id="topBar">
+      <button class="iconBtn" id="closeBtn">✕</button>
+      <div class="group">
+        <button class="iconBtn" id="flashBtn">⚡</button>
+        <button class="iconBtn" id="ratioBtn">▭</button>
+        <button class="iconBtn" id="timerBtn">◷</button>
+      </div>
+    </div>
+    <div id="status">사진을 올리거나 찍어보세요</div>
+    <div id="sideBar">
+      <button id="beautyBtn" title="뷰티">✨</button>
+      <button id="saveBtn" title="저장">⬇</button>
     </div>
   </div>
 
-  <div class="panel" id="panel-sticker">
-    <div class="stickers" id="stickerGrid"></div>
-    <div class="slider"><span>스티커 크기</span><input type="range" id="stickerSize" min="30" max="300" value="110"></div>
-    <div class="row">
-      <button id="delStickerBtn">선택한 스티커 지우기</button>
-      <button id="clearStickerBtn">스티커 전부 지우기</button>
+  <div id="bottom">
+    <div class="panel on" id="panel-filter">
+      <div class="chips" id="filterChips"></div>
+      <div class="slider"><span>필터 세기</span><input type="range" id="filterAmt" min="0" max="100" value="100"></div>
     </div>
-  </div>
+    <div class="panel" id="panel-beauty">
+      <div class="slider"><span>피부 보정</span><input type="range" id="smooth" min="0" max="100" value="0"></div>
+      <div class="slider"><span>밝기</span><input type="range" id="bright" min="50" max="150" value="100"></div>
+      <div class="slider"><span>대비</span><input type="range" id="contrast" min="50" max="150" value="100"></div>
+      <div class="slider"><span>채도</span><input type="range" id="saturate" min="0" max="200" value="100"></div>
+    </div>
+    <div class="panel" id="panel-sticker">
+      <div class="stickers" id="stickerGrid"></div>
+      <div class="slider"><span>스티커 크기</span><input type="range" id="stickerSize" min="30" max="300" value="110"></div>
+      <div class="row">
+        <button id="delStickerBtn">선택 지우기</button>
+        <button id="clearStickerBtn">전부 지우기</button>
+      </div>
+    </div>
+    <div class="panel" id="panel-text">
+      <input type="text" id="caption" placeholder="사진에 넣을 글자" maxlength="40">
+      <div class="chips" id="colorChips"></div>
+      <div class="slider"><span>글자 크기</span><input type="range" id="textSize" min="24" max="140" value="64"></div>
+    </div>
+    <div class="panel" id="panel-frame">
+      <div class="chips" id="frameChips"></div>
+      <div class="row">
+        <button id="rotateBtn">돌리기</button>
+        <button id="resetBtn">처음으로</button>
+      </div>
+    </div>
 
-  <div class="panel" id="panel-text">
-    <input type="text" id="caption" placeholder="사진에 넣을 글자" maxlength="40">
-    <div class="chips" id="colorChips"></div>
-    <div class="slider"><span>글자 크기</span><input type="range" id="textSize" min="24" max="140" value="64"></div>
-  </div>
+    <div class="tabs">
+      <button data-tab="filter" class="on">필터</button>
+      <button data-tab="beauty">뷰티</button>
+      <button data-tab="sticker">스티커</button>
+      <button data-tab="text">글자</button>
+      <button data-tab="frame">프레임</button>
+    </div>
 
-  <div class="panel" id="panel-frame">
-    <div class="chips" id="frameChips"></div>
+    <div id="shutterRow">
+      <div>
+        <label id="galleryBtn" for="fileInput">🖼</label>
+        <div class="shutterLabel">갤러리</div>
+      </div>
+      <div>
+        <button id="shutter"></button>
+        <div class="shutterLabel" id="shutterLabel">촬영</div>
+      </div>
+      <div>
+        <button id="flipBtn">🔄</button>
+        <div class="shutterLabel">돌리기</div>
+      </div>
+    </div>
   </div>
 </div>
+<input type="file" id="fileInput" accept="image/*">
+<input type="file" id="cameraInput" accept="image/*" capture="environment">
 <script>
 var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
 var img=null,rotation=0,filterName="원본",frameName="없음";
@@ -339,6 +370,30 @@ cv.addEventListener("mousedown",startDrag);
 cv.addEventListener("mousemove",moveDrag);
 cv.addEventListener("mouseup",function(){dragging=null});
 
+
+$("shutter").onclick=function(){
+  if(!img){$("cameraInput").click()}
+  else{$("saveBtn").click()}
+};
+$("flipBtn").onclick=function(){rotation=(rotation+90)%360;draw()};
+$("closeBtn").onclick=function(){
+  img=null;stickers=[];selectedSticker=-1;$("caption").value="";
+  $("shutterLabel").textContent="촬영";draw();
+  $("status").textContent="사진을 올리거나 찍어보세요";
+};
+$("flashBtn").onclick=function(){this.style.opacity=this.style.opacity==="0.35"?"1":"0.35"};
+$("ratioBtn").onclick=function(){$("status").textContent="비율은 사진 원본 그대로예요"};
+$("timerBtn").onclick=function(){$("status").textContent="타이머는 아직 없어요"};
+$("beautyBtn").onclick=function(){
+  document.querySelector('[data-tab="beauty"]').click();
+};
+var _origLoad=loadFile;
+loadFile=function(file){
+  _origLoad(file);
+  if(file)$("shutterLabel").textContent="저장";
+};
+$("fileInput").addEventListener("change",function(){if(this.files[0])$("shutterLabel").textContent="저장"});
+$("cameraInput").addEventListener("change",function(){if(this.files[0])$("shutterLabel").textContent="저장"});
 placeholder();
 if(window.__onestoreBridge)window.__onestoreBridge.markGameReady();
 </script>
