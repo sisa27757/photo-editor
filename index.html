@@ -416,7 +416,7 @@ cv.addEventListener("mousemove",moveDrag);
 cv.addEventListener("mouseup",function(){dragging=null});
 
 
-var stream=null,facing="user",flashOn=false,ratioMode="3:4",timerSec=0,capturing=false;
+var stream=null,facing="environment",flashOn=false,ratioMode="3:4",timerSec=0,capturing=false;
 function startCamera(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     $("status").textContent="이 브라우저는 카메라를 못 써요. 갤러리에서 골라주세요";
