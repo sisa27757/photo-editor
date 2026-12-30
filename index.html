@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>사진 꾸미기</title>
 <script>
-/* ONE store H5 SDK v1.2.0 (원스토어 등록 대비, 없어도 동작) */
 (function(){
   var resolveReady;
   var bridge={sdk:null,initialized:false,gameReady:new Promise(function(r){resolveReady=r}),markGameReady:function(){resolveReady()}};
@@ -30,90 +29,227 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:sans-serif;background:#111;color:#fff;display:flex;justify-content:center}
-#app{width:100%;max-width:520px;min-height:100dvh;padding:14px;display:flex;flex-direction:column;gap:12px}
-h1{font-size:26px;margin:0}
-.note{color:#aaa;font-size:15px;line-height:1.5}
-canvas{width:100%;background:#1c1c1c;border-radius:16px;min-height:260px}
+#app{width:100%;max-width:520px;min-height:100dvh;padding:12px;display:flex;flex-direction:column;gap:10px}
+h1{font-size:24px;margin:0}
+.note{color:#aaa;font-size:14px}
+canvas{width:100%;background:#1c1c1c;border-radius:16px;min-height:300px;touch-action:none}
 .row{display:flex;gap:8px;flex-wrap:wrap}
-button,label.btn{border:0;border-radius:14px;padding:14px 10px;font-size:17px;font-weight:700;flex:1;text-align:center;cursor:pointer}
+button,label.btn{border:0;border-radius:14px;padding:13px 8px;font-size:16px;font-weight:700;flex:1;text-align:center;cursor:pointer;background:#2a2a2a;color:#fff}
 .green{background:#30d158;color:#000}
-.sub{background:#2a2a2a;color:#fff}
 .blue{background:#0a84ff;color:#fff}
+.pink{background:#ff5c8a;color:#fff}
 input[type=file]{display:none}
-input[type=text]{width:100%;background:#2a2a2a;color:#fff;border:0;border-radius:12px;padding:14px;font-size:18px}
-.slider{display:flex;align-items:center;gap:10px;font-size:16px}
-.slider span{width:52px;flex:none}
+input[type=text]{width:100%;background:#2a2a2a;color:#fff;border:0;border-radius:12px;padding:13px;font-size:17px}
+.tabs{display:flex;gap:6px}
+.tabs button{padding:11px 4px;font-size:15px}
+.tabs button.on{background:#ff5c8a;color:#fff}
+.panel{display:none;flex-direction:column;gap:10px}
+.panel.on{display:flex}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.chips button{flex:none;padding:12px 16px}
+.chips button.on{background:#ff5c8a}
+.stickers{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.stickers button{font-size:28px;padding:10px 0;background:#1c1c1c}
+.slider{display:flex;align-items:center;gap:10px;font-size:15px}
+.slider span{width:64px;flex:none}
 .slider input{flex:1}
-#status{text-align:center;color:#ccc;font-size:16px}
+#status{text-align:center;color:#ccc;font-size:15px}
 </style>
 </head>
 <body>
 <div id="app">
   <h1>사진 꾸미기</h1>
-  <div class="note">사진은 이 기기에서만 처리해요. 서버로 보내지 않아요.</div>
-  <canvas id="cv" width="800" height="600"></canvas>
+  <div class="note">사진은 이 기기에서만 처리해요. 스티커와 글자는 손가락으로 끌어서 옮길 수 있어요.</div>
+  <canvas id="cv" width="800" height="800"></canvas>
   <div id="status">사진을 올리거나 찍어보세요</div>
   <div class="row">
     <label class="btn green" for="fileInput">사진 올리기</label>
     <label class="btn blue" for="cameraInput">사진 찍기</label>
+    <button class="pink" id="saveBtn">저장</button>
   </div>
   <input type="file" id="fileInput" accept="image/*">
   <input type="file" id="cameraInput" accept="image/*" capture="environment">
-  <div class="row">
-    <button class="sub" data-filter="none">원본</button>
-    <button class="sub" data-filter="gray">흑백</button>
-    <button class="sub" data-filter="sepia">세피아</button>
-    <button class="sub" data-filter="warm">따뜻하게</button>
-    <button class="sub" data-filter="cool">차갑게</button>
+
+  <div class="tabs">
+    <button data-tab="filter" class="on">필터</button>
+    <button data-tab="beauty">보정</button>
+    <button data-tab="sticker">스티커</button>
+    <button data-tab="text">글자</button>
+    <button data-tab="frame">프레임</button>
   </div>
-  <div class="slider"><span>밝기</span><input type="range" id="bright" min="50" max="150" value="100"></div>
-  <div class="slider"><span>대비</span><input type="range" id="contrast" min="50" max="150" value="100"></div>
-  <div class="slider"><span>채도</span><input type="range" id="saturate" min="0" max="200" value="100"></div>
-  <input type="text" id="caption" placeholder="사진에 넣을 글자" maxlength="40">
-  <div class="row">
-    <button class="sub" id="rotateBtn">돌리기</button>
-    <button class="sub" id="resetBtn">처음으로</button>
-    <button class="green" id="saveBtn">사진 저장</button>
+
+  <div class="panel on" id="panel-filter">
+    <div class="chips" id="filterChips"></div>
+    <div class="slider"><span>필터 세기</span><input type="range" id="filterAmt" min="0" max="100" value="100"></div>
+  </div>
+
+  <div class="panel" id="panel-beauty">
+    <div class="slider"><span>피부 보정</span><input type="range" id="smooth" min="0" max="100" value="0"></div>
+    <div class="slider"><span>밝기</span><input type="range" id="bright" min="50" max="150" value="100"></div>
+    <div class="slider"><span>대비</span><input type="range" id="contrast" min="50" max="150" value="100"></div>
+    <div class="slider"><span>채도</span><input type="range" id="saturate" min="0" max="200" value="100"></div>
+    <div class="row">
+      <button id="rotateBtn">돌리기</button>
+      <button id="resetBtn">처음으로</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-sticker">
+    <div class="stickers" id="stickerGrid"></div>
+    <div class="slider"><span>스티커 크기</span><input type="range" id="stickerSize" min="30" max="300" value="110"></div>
+    <div class="row">
+      <button id="delStickerBtn">선택한 스티커 지우기</button>
+      <button id="clearStickerBtn">스티커 전부 지우기</button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-text">
+    <input type="text" id="caption" placeholder="사진에 넣을 글자" maxlength="40">
+    <div class="chips" id="colorChips"></div>
+    <div class="slider"><span>글자 크기</span><input type="range" id="textSize" min="24" max="140" value="64"></div>
+  </div>
+
+  <div class="panel" id="panel-frame">
+    <div class="chips" id="frameChips"></div>
   </div>
 </div>
 <script>
 var cv=document.getElementById("cv"),ctx=cv.getContext("2d");
-var img=null,rotation=0,filter="none";
+var img=null,rotation=0,filterName="원본",frameName="없음";
+var stickers=[],selectedSticker=-1;
+var captionPos={x:0.5,y:0.9},textColor="#ffffff";
 function $(id){return document.getElementById(id)}
+
+var FILTERS={
+  "원본":"",
+  "뽀샤시":"brightness(112%) contrast(92%) saturate(90%)",
+  "화사":"brightness(108%) saturate(135%)",
+  "따뜻":"sepia(35%) saturate(130%) brightness(105%)",
+  "차갑":"hue-rotate(18deg) saturate(85%) brightness(104%)",
+  "분홍":"sepia(25%) hue-rotate(-18deg) saturate(150%) brightness(108%)",
+  "필름":"sepia(45%) contrast(110%) brightness(96%)",
+  "흑백":"grayscale(100%) contrast(112%)",
+  "빈티지":"sepia(65%) contrast(90%) brightness(102%)",
+  "선명":"contrast(125%) saturate(140%)",
+  "몽환":"brightness(115%) contrast(85%) saturate(80%)",
+  "노을":"sepia(50%) hue-rotate(-12deg) saturate(160%)"
+};
+var FRAMES=["없음","흰색","검정","분홍","하늘","노랑","둥근 흰색"];
+var FRAME_COLORS={"흰색":"#ffffff","검정":"#000000","분홍":"#ff8fab","하늘":"#7fd4ff","노랑":"#ffd60a","둥근 흰색":"#ffffff"};
+var STICKERS=["❤️","⭐","✨","🌸","🎀","😍","😎","🥰","🐰","🐻","🐱","🌈","🍓","🍰","🎂","👑","💎","🔥","💖","🦋","🌙","☀️","🍀","🎈"];
+var COLORS=["#ffffff","#000000","#ff5c8a","#ffd60a","#30d158","#0a84ff","#bf5af2","#ff9f0a"];
+
+function makeChips(el,names,onPick,isOn){
+  names.forEach(function(name){
+    var b=document.createElement("button");
+    b.textContent=name;
+    if(isOn(name))b.className="on";
+    b.onclick=function(){
+      onPick(name);
+      Array.prototype.forEach.call(el.children,function(c){c.classList.toggle("on",c.textContent===name)});
+      draw();
+    };
+    el.appendChild(b);
+  });
+}
+makeChips($("filterChips"),Object.keys(FILTERS),function(n){filterName=n},function(n){return n===filterName});
+makeChips($("frameChips"),FRAMES,function(n){frameName=n},function(n){return n===frameName});
+COLORS.forEach(function(c){
+  var b=document.createElement("button");
+  b.textContent="●";b.style.color=c;b.style.fontSize="24px";
+  b.onclick=function(){textColor=c;draw()};
+  $("colorChips").appendChild(b);
+});
+STICKERS.forEach(function(e){
+  var b=document.createElement("button");
+  b.textContent=e;
+  b.onclick=function(){
+    if(!img){$("status").textContent="먼저 사진을 올려주세요";return}
+    stickers.push({emoji:e,x:0.5,y:0.5,size:Number($("stickerSize").value)});
+    selectedSticker=stickers.length-1;
+    draw();
+    $("status").textContent="스티커를 끌어서 옮겨보세요";
+  };
+  $("stickerGrid").appendChild(b);
+});
+document.querySelectorAll(".tabs button").forEach(function(b){
+  b.onclick=function(){
+    document.querySelectorAll(".tabs button").forEach(function(x){x.classList.remove("on")});
+    document.querySelectorAll(".panel").forEach(function(x){x.classList.remove("on")});
+    b.classList.add("on");
+    $("panel-"+b.dataset.tab).classList.add("on");
+  };
+});
+
 function placeholder(){
   ctx.fillStyle="#1c1c1c";ctx.fillRect(0,0,cv.width,cv.height);
   ctx.fillStyle="#888";ctx.font="30px sans-serif";ctx.textAlign="center";
   ctx.fillText("사진이 여기에 보여요",cv.width/2,cv.height/2);
 }
-function filterCss(){
-  var base="brightness("+$("bright").value+"%) contrast("+$("contrast").value+"%) saturate("+$("saturate").value+"%)";
-  if(filter==="gray")base+=" grayscale(100%)";
-  else if(filter==="sepia")base+=" sepia(80%)";
-  else if(filter==="warm")base+=" sepia(35%) saturate(130%)";
-  else if(filter==="cool")base+=" hue-rotate(15deg) saturate(90%)";
-  return base;
+function baseFilter(){
+  return "brightness("+$("bright").value+"%) contrast("+$("contrast").value+"%) saturate("+$("saturate").value+"%)";
 }
 function draw(){
   if(!img){placeholder();return}
   var swap=rotation%180!==0;
-  var maxSide=1600;
-  var scale=Math.min(1,maxSide/Math.max(img.width,img.height));
+  var scale=Math.min(1,1400/Math.max(img.width,img.height));
   var w=Math.round(img.width*scale),h=Math.round(img.height*scale);
   cv.width=swap?h:w;cv.height=swap?w:h;
   ctx.save();
   ctx.translate(cv.width/2,cv.height/2);
   ctx.rotate(rotation*Math.PI/180);
-  ctx.filter=filterCss();
+  ctx.filter=baseFilter();
   ctx.drawImage(img,-w/2,-h/2,w,h);
+  var amt=Number($("filterAmt").value)/100;
+  if(FILTERS[filterName]&&amt>0){
+    ctx.globalAlpha=amt;
+    ctx.filter=FILTERS[filterName];
+    ctx.drawImage(img,-w/2,-h/2,w,h);
+    ctx.globalAlpha=1;
+  }
+  var smooth=Number($("smooth").value)/100;
+  if(smooth>0){
+    ctx.globalAlpha=smooth*0.55;
+    ctx.filter="blur(6px) brightness(108%)";
+    ctx.drawImage(img,-w/2,-h/2,w,h);
+    ctx.globalAlpha=1;
+  }
   ctx.restore();
+  ctx.filter="none";
+  stickers.forEach(function(s,i){
+    ctx.font=s.size+"px sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillText(s.emoji,s.x*cv.width,s.y*cv.height);
+    if(i===selectedSticker){
+      ctx.strokeStyle="#ff5c8a";ctx.lineWidth=3;
+      ctx.setLineDash([8,6]);
+      ctx.strokeRect(s.x*cv.width-s.size/2,s.y*cv.height-s.size/2,s.size,s.size);
+      ctx.setLineDash([]);
+    }
+  });
   var text=$("caption").value.trim();
   if(text){
-    var size=Math.max(28,Math.round(cv.width/14));
-    ctx.font="bold "+size+"px sans-serif";ctx.textAlign="center";
-    ctx.lineWidth=Math.max(4,size/8);ctx.strokeStyle="rgba(0,0,0,.75)";
-    ctx.strokeText(text,cv.width/2,cv.height-size*0.7);
-    ctx.fillStyle="#fff";
-    ctx.fillText(text,cv.width/2,cv.height-size*0.7);
+    var size=Number($("textSize").value);
+    ctx.font="bold "+size+"px sans-serif";
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.lineWidth=Math.max(4,size/9);
+    ctx.strokeStyle="rgba(0,0,0,.7)";
+    ctx.strokeText(text,captionPos.x*cv.width,captionPos.y*cv.height);
+    ctx.fillStyle=textColor;
+    ctx.fillText(text,captionPos.x*cv.width,captionPos.y*cv.height);
+  }
+  if(frameName!=="없음"){
+    var fw=Math.max(14,Math.round(cv.width*0.035));
+    ctx.strokeStyle=FRAME_COLORS[frameName];
+    ctx.lineWidth=fw;
+    if(frameName==="둥근 흰색"){
+      ctx.beginPath();
+      if(ctx.roundRect)ctx.roundRect(fw/2,fw/2,cv.width-fw,cv.height-fw,60);
+      else ctx.rect(fw/2,fw/2,cv.width-fw,cv.height-fw);
+      ctx.stroke();
+    }else{
+      ctx.strokeRect(fw/2,fw/2,cv.width-fw,cv.height-fw);
+    }
   }
 }
 function loadFile(file){
@@ -121,8 +257,9 @@ function loadFile(file){
   var url=URL.createObjectURL(file);
   var image=new Image();
   image.onload=function(){
-    img=image;rotation=0;draw();
-    $("status").textContent="사진을 불러왔어요. 필터와 글자를 넣어보세요";
+    img=image;rotation=0;stickers=[];selectedSticker=-1;
+    draw();
+    $("status").textContent="필터·스티커·글자로 꾸며보세요";
     URL.revokeObjectURL(url);
   };
   image.onerror=function(){$("status").textContent="사진을 못 불러왔어요"};
@@ -130,27 +267,78 @@ function loadFile(file){
 }
 $("fileInput").addEventListener("change",function(e){loadFile(e.target.files[0])});
 $("cameraInput").addEventListener("change",function(e){loadFile(e.target.files[0])});
-document.querySelectorAll("[data-filter]").forEach(function(b){
-  b.addEventListener("click",function(){filter=b.dataset.filter;draw()});
-});
-["bright","contrast","saturate"].forEach(function(id){
+["filterAmt","smooth","bright","contrast","saturate","textSize"].forEach(function(id){
   $(id).addEventListener("input",draw);
 });
 $("caption").addEventListener("input",draw);
+$("stickerSize").addEventListener("input",function(){
+  if(selectedSticker>=0){stickers[selectedSticker].size=Number(this.value);draw()}
+});
 $("rotateBtn").onclick=function(){rotation=(rotation+90)%360;draw()};
 $("resetBtn").onclick=function(){
-  rotation=0;filter="none";
-  $("bright").value=100;$("contrast").value=100;$("saturate").value=100;
-  $("caption").value="";draw();
+  rotation=0;filterName="원본";frameName="없음";stickers=[];selectedSticker=-1;
+  $("smooth").value=0;$("bright").value=100;$("contrast").value=100;$("saturate").value=100;
+  $("filterAmt").value=100;$("caption").value="";
+  draw();
 };
+$("delStickerBtn").onclick=function(){
+  if(selectedSticker>=0){stickers.splice(selectedSticker,1);selectedSticker=-1;draw()}
+};
+$("clearStickerBtn").onclick=function(){stickers=[];selectedSticker=-1;draw()};
 $("saveBtn").onclick=function(){
   if(!img){$("status").textContent="먼저 사진을 올려주세요";return}
+  var keep=selectedSticker;selectedSticker=-1;draw();
   var a=document.createElement("a");
   a.href=cv.toDataURL("image/jpeg",0.92);
   a.download="photo.jpg";
   a.click();
+  selectedSticker=keep;draw();
   $("status").textContent="사진을 저장했어요";
 };
+
+var dragging=null;
+function canvasPos(e){
+  var r=cv.getBoundingClientRect();
+  var t=e.touches?e.touches[0]:e;
+  return {x:(t.clientX-r.left)/r.width,y:(t.clientY-r.top)/r.height};
+}
+function startDrag(e){
+  if(!img)return;
+  var p=canvasPos(e);
+  for(var i=stickers.length-1;i>=0;i--){
+    var s=stickers[i];
+    var half=(s.size/2)/cv.width;
+    if(Math.abs(p.x-s.x)<half&&Math.abs(p.y-s.y)<half*cv.width/cv.height){
+      selectedSticker=i;dragging={type:"sticker",i:i,dx:p.x-s.x,dy:p.y-s.y};
+      $("stickerSize").value=s.size;
+      draw();e.preventDefault();return;
+    }
+  }
+  if($("caption").value.trim()&&Math.abs(p.y-captionPos.y)<0.08){
+    dragging={type:"caption",dx:p.x-captionPos.x,dy:p.y-captionPos.y};
+    e.preventDefault();return;
+  }
+  selectedSticker=-1;draw();
+}
+function moveDrag(e){
+  if(!dragging)return;
+  var p=canvasPos(e);
+  if(dragging.type==="sticker"){
+    stickers[dragging.i].x=Math.min(1,Math.max(0,p.x-dragging.dx));
+    stickers[dragging.i].y=Math.min(1,Math.max(0,p.y-dragging.dy));
+  }else{
+    captionPos.x=Math.min(1,Math.max(0,p.x-dragging.dx));
+    captionPos.y=Math.min(1,Math.max(0,p.y-dragging.dy));
+  }
+  draw();e.preventDefault();
+}
+cv.addEventListener("touchstart",startDrag,{passive:false});
+cv.addEventListener("touchmove",moveDrag,{passive:false});
+cv.addEventListener("touchend",function(){dragging=null});
+cv.addEventListener("mousedown",startDrag);
+cv.addEventListener("mousemove",moveDrag);
+cv.addEventListener("mouseup",function(){dragging=null});
+
 placeholder();
 if(window.__onestoreBridge)window.__onestoreBridge.markGameReady();
 </script>
