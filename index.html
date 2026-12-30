@@ -32,6 +32,10 @@ body{margin:0;font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",san
 #app{width:100%;max-width:520px;height:100dvh;display:flex;flex-direction:column;background:#fff;position:relative;overflow:hidden}
 #previewWrap{flex:1;position:relative;display:flex;align-items:center;justify-content:center;background:#14161a;min-height:0}
 canvas{width:100%;height:100%;object-fit:contain;background:#1d2026;touch-action:none}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#14161a}
+#cam.mirror{transform:scaleX(-1)}
+#countdown{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:110px;font-weight:800;color:#fff;z-index:6;text-shadow:0 2px 20px rgba(0,0,0,.5)}
+#flashOverlay{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:7;transition:opacity .25s}
 #topBar{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:16px 18px;z-index:5}
 #topBar .group{display:flex;gap:22px}
 .iconBtn{background:none;border:0;color:#fff;font-size:19px;padding:2px;opacity:.95}
@@ -85,7 +89,10 @@ input[type=text]:focus{background:#e9ebef}
 <body>
 <div id="app">
   <div id="previewWrap">
-    <canvas id="cv" width="800" height="800"></canvas>
+    <video id="cam" autoplay playsinline muted></video>
+    <canvas id="cv" width="800" height="800" style="display:none"></canvas>
+    <div id="countdown"></div>
+    <div id="flashOverlay"></div>
     <div id="topBar">
       <button class="iconBtn" id="closeBtn">✕</button>
       <div class="group">
@@ -94,7 +101,7 @@ input[type=text]:focus{background:#e9ebef}
         <button class="iconBtn" id="timerBtn">◷</button>
       </div>
     </div>
-    <div id="status">사진을 골라주세요</div>
+    <div id="status">카메라를 켜는 중이에요</div>
     <div id="sideBar">
       <button id="beautyBtn" title="뷰티">✨</button>
       <button id="saveBtn" title="저장">⬇</button>
@@ -152,7 +159,7 @@ input[type=text]:focus{background:#e9ebef}
       </div>
       <div>
         <button id="flipBtn">🔄</button>
-        <div class="shutterLabel">돌리기</div>
+        <div class="shutterLabel">카메라 전환</div>
       </div>
     </div>
   </div>
@@ -193,7 +200,7 @@ function makeChips(el,names,onPick,isOn){
     b.onclick=function(){
       onPick(name);
       Array.prototype.forEach.call(el.children,function(c){c.classList.toggle("on",c.textContent===name)});
-      draw();
+      draw();applyLiveFilter();
     };
     el.appendChild(b);
   });
@@ -314,8 +321,15 @@ function loadFile(file){
 $("fileInput").addEventListener("change",function(e){loadFile(e.target.files[0])});
 $("cameraInput").addEventListener("change",function(e){loadFile(e.target.files[0])});
 ["filterAmt","smooth","bright","contrast","saturate","textSize"].forEach(function(id){
-  $(id).addEventListener("input",draw);
+  $(id).addEventListener("input",function(){draw();applyLiveFilter()});
 });
+function applyLiveFilter(){
+  var f=baseFilter();
+  if(FILTERS[filterName])f+=" "+FILTERS[filterName];
+  var sm=Number($("smooth").value);
+  if(sm>0)f+=" blur("+(sm/100*1.2)+"px) brightness("+(100+sm*0.08)+"%)";
+  $("cam").style.filter=f;
+}
 $("caption").addEventListener("input",draw);
 $("stickerSize").addEventListener("input",function(){
   if(selectedSticker>=0){stickers[selectedSticker].size=Number(this.value);draw()}
@@ -324,8 +338,11 @@ $("rotateBtn").onclick=function(){rotation=(rotation+90)%360;draw()};
 $("resetBtn").onclick=function(){
   rotation=0;filterName="원본";frameName="없음";stickers=[];selectedSticker=-1;
   $("smooth").value=0;$("bright").value=100;$("contrast").value=100;$("saturate").value=100;
-  $("filterAmt").value=100;$("caption").value="";
-  draw();
+  $("filterAmt").value=100;$("caption").value="";$("textSize").value=64;textColor="#ffffff";
+  captionPos={x:0.5,y:0.9};
+  Array.prototype.forEach.call($("filterChips").children,function(c){c.classList.toggle("on",c.textContent==="원본")});
+  Array.prototype.forEach.call($("frameChips").children,function(c){c.classList.toggle("on",c.textContent==="없음")});
+  draw();applyLiveFilter();
 };
 $("delStickerBtn").onclick=function(){
   if(selectedSticker>=0){stickers.splice(selectedSticker,1);selectedSticker=-1;draw()}
@@ -334,19 +351,32 @@ $("clearStickerBtn").onclick=function(){stickers=[];selectedSticker=-1;draw()};
 $("saveBtn").onclick=function(){
   if(!img){$("status").textContent="먼저 사진을 올려주세요";return}
   var keep=selectedSticker;selectedSticker=-1;draw();
-  var a=document.createElement("a");
-  a.href=cv.toDataURL("image/jpeg",0.92);
-  a.download="photo.jpg";
-  a.click();
-  selectedSticker=keep;draw();
-  $("status").textContent="사진을 저장했어요";
+  cv.toBlob(function(blob){
+    selectedSticker=keep;draw();
+    var file=new File([blob],"photo.jpg",{type:"image/jpeg"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file]}).then(function(){
+        $("status").textContent="사진을 저장했어요";
+      }).catch(function(){});
+    }else{
+      var a=document.createElement("a");
+      a.href=URL.createObjectURL(blob);
+      a.download="photo.jpg";
+      a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href)},4000);
+      $("status").textContent="사진을 저장했어요";
+    }
+  },"image/jpeg",0.92);
 };
 
 var dragging=null;
 function canvasPos(e){
   var r=cv.getBoundingClientRect();
   var t=e.touches?e.touches[0]:e;
-  return {x:(t.clientX-r.left)/r.width,y:(t.clientY-r.top)/r.height};
+  var scale=Math.min(r.width/cv.width,r.height/cv.height);
+  var dw=cv.width*scale,dh=cv.height*scale;
+  var ox=r.left+(r.width-dw)/2,oy=r.top+(r.height-dh)/2;
+  return {x:(t.clientX-ox)/dw,y:(t.clientY-oy)/dh};
 }
 function startDrag(e){
   if(!img)return;
@@ -386,30 +416,123 @@ cv.addEventListener("mousemove",moveDrag);
 cv.addEventListener("mouseup",function(){dragging=null});
 
 
-$("shutter").onclick=function(){
-  if(!img){$("cameraInput").click()}
-  else{$("saveBtn").click()}
-};
-$("flipBtn").onclick=function(){rotation=(rotation+90)%360;draw()};
-$("closeBtn").onclick=function(){
+var stream=null,facing="user",flashOn=false,ratioMode="3:4",timerSec=0,capturing=false;
+function startCamera(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    $("status").textContent="이 브라우저는 카메라를 못 써요. 갤러리에서 골라주세요";
+    return;
+  }
+  if(stream)stream.getTracks().forEach(function(t){t.stop()});
+  navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:1707}},audio:false})
+  .then(function(s){
+    stream=s;
+    var v=$("cam");v.srcObject=s;
+    v.className=facing==="user"?"mirror":"";
+    if(!img)$("status").textContent="셔터를 눌러 찍어보세요";
+  })
+  .catch(function(){
+    $("status").textContent="카메라 권한이 필요해요. 갤러리에서 골라도 돼요";
+  });
+}
+function showCamera(){
   img=null;stickers=[];selectedSticker=-1;$("caption").value="";
-  $("shutterLabel").textContent="촬영";draw();
-  $("status").textContent="사진을 골라주세요";
+  $("cv").style.display="none";$("cam").style.display="block";
+  $("shutterLabel").textContent="촬영";
+  $("status").textContent=stream?"셔터를 눌러 찍어보세요":"카메라를 켜는 중이에요";
+  if(!stream)startCamera();
+}
+function showPhoto(){
+  $("cam").style.display="none";$("cv").style.display="block";
+  $("shutterLabel").textContent="저장";
+  draw();
+}
+function capture(){
+  var v=$("cam");
+  if(!v.videoWidth){$("status").textContent="카메라가 아직 준비 안 됐어요";return}
+  var vw=v.videoWidth,vh=v.videoHeight;
+  var target=ratioMode==="1:1"?1:(ratioMode==="3:4"?0.75:vw/vh);
+  var cw=vw,ch=vw/target;
+  if(ch>vh){ch=vh;cw=vh*target}
+  var sx=(vw-cw)/2,sy=(vh-ch)/2;
+  var off=document.createElement("canvas");
+  off.width=Math.round(cw);off.height=Math.round(ch);
+  var octx=off.getContext("2d");
+  if(facing==="user"){octx.translate(off.width,0);octx.scale(-1,1)}
+  octx.drawImage(v,sx,sy,cw,ch,0,0,off.width,off.height);
+  var image=new Image();
+  image.onload=function(){
+    img=image;rotation=0;stickers=[];selectedSticker=-1;
+    showPhoto();
+    $("status").textContent="마음에 드는 필터를 골라보세요";
+  };
+  image.src=off.toDataURL("image/jpeg",0.95);
+}
+function doCapture(){
+  if(capturing)return;
+  var run=function(){
+    if(flashOn){
+      var fo=$("flashOverlay");fo.style.opacity="1";
+      setTimeout(function(){fo.style.opacity="0"},120);
+    }
+    capture();capturing=false;
+  };
+  if(timerSec>0){
+    capturing=true;
+    var left=timerSec,cd=$("countdown");
+    cd.style.display="flex";cd.textContent=left;
+    var iv=setInterval(function(){
+      left--;
+      if(left<=0){clearInterval(iv);cd.style.display="none";run()}
+      else cd.textContent=left;
+    },1000);
+  }else run();
+}
+$("shutter").onclick=function(){
+  if(!img)doCapture();
+  else $("saveBtn").click();
 };
-$("flashBtn").onclick=function(){this.style.opacity=this.style.opacity==="0.35"?"1":"0.35"};
-$("ratioBtn").onclick=function(){$("status").textContent="비율은 사진 원본 그대로예요"};
-$("timerBtn").onclick=function(){$("status").textContent="타이머는 아직 없어요"};
+$("flipBtn").onclick=function(){
+  if(img){rotation=(rotation+90)%360;draw();return}
+  facing=facing==="user"?"environment":"user";
+  startCamera();
+  $("status").textContent=facing==="user"?"앞 카메라예요":"뒤 카메라예요";
+};
+$("closeBtn").onclick=showCamera;
+$("flashBtn").onclick=function(){
+  flashOn=!flashOn;
+  this.style.opacity=flashOn?"1":"0.35";
+  $("status").textContent=flashOn?"플래시 켜짐":"플래시 꺼짐";
+};
+$("flashBtn").style.opacity="0.35";
+$("ratioBtn").onclick=function(){
+  ratioMode=ratioMode==="3:4"?"1:1":(ratioMode==="1:1"?"전체":"3:4");
+  $("status").textContent="사진 비율 "+ratioMode;
+};
+$("timerBtn").onclick=function(){
+  timerSec=timerSec===0?3:(timerSec===3?5:0);
+  this.style.opacity=timerSec?"1":"0.35";
+  $("status").textContent=timerSec?("타이머 "+timerSec+"초"):"타이머 꺼짐";
+};
+$("timerBtn").style.opacity="0.35";
 $("beautyBtn").onclick=function(){
   document.querySelector('[data-tab="beauty"]').click();
 };
 var _origLoad=loadFile;
 loadFile=function(file){
-  _origLoad(file);
-  if(file)$("shutterLabel").textContent="저장";
+  if(!file)return;
+  var url=URL.createObjectURL(file);
+  var image=new Image();
+  image.onload=function(){
+    img=image;rotation=0;stickers=[];selectedSticker=-1;
+    showPhoto();
+    $("status").textContent="마음에 드는 필터를 골라보세요";
+    URL.revokeObjectURL(url);
+  };
+  image.onerror=function(){$("status").textContent="사진을 못 불러왔어요"};
+  image.src=url;
 };
-$("fileInput").addEventListener("change",function(){if(this.files[0])$("shutterLabel").textContent="저장"});
-$("cameraInput").addEventListener("change",function(){if(this.files[0])$("shutterLabel").textContent="저장"});
-placeholder();
+startCamera();
+applyLiveFilter();
 if(window.__onestoreBridge)window.__onestoreBridge.markGameReady();
 </script>
 </body>
