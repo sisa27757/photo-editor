@@ -15,121 +15,43 @@
     />
     <title>사진 꾸미기</title>
     <script>
-      /*
-        함수: 이름 없는 즉시 실행 함수(IIFE)()
-        하는 일: 원스토어 H5 SDK를 비동기로 불러오고 window.__onestoreBridge를 등록한다
-        입력: 없음 출력: 없음(window.__onestoreBridge 설정이 부수 효과)
-        주의: SDK 로드에 실패해도 앱은 계속 동작한다. 30초가 지나면 준비 완료로 처리한다
-      */
       (function () {
         var resolveReady;
         var bridge = {
           sdk: null,
           initialized: false,
-          /*
-            함수: 이름 없는 함수(r) - Promise 실행자
-            하는 일: gameReady Promise의 완료 함수 r를 바깥 변수 resolveReady에 저장한다
-            입력: r(Promise를 완료시키는 함수) 출력: 없음
-            주의: 실제 완료는 markGameReady나 30초 타이머가 resolveReady를 부를 때 일어난다
-          */
           gameReady: new Promise(function (r) {
             resolveReady = r;
           }),
-          /*
-            함수: markGameReady()
-            하는 일: 앱 준비가 끝났음을 SDK 쪽에 알리려고 gameReady Promise를 완료시킨다
-            입력: 없음 출력: 없음
-            주의: 여러 번 불러도 Promise는 처음 한 번만 완료된다
-          */
           markGameReady: function () {
             resolveReady();
           },
         };
         window.__onestoreBridge = bridge;
-        /*
-          함수: 이름 없는 함수() - setTimeout 콜백
-          하는 일: 30초 뒤에 gameReady를 완료시켜 SDK 대기가 무한히 길어지지 않게 한다
-          입력: 없음 출력: 없음
-          주의: SDK가 그보다 늦게 와도 이 완료 처리는 되돌릴 수 없다
-        */
         setTimeout(function () {
           resolveReady();
         }, 30000);
         import("https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js")
-          /*
-            함수: 이름 없는 함수(mod) - SDK 로드 성공 콜백
-            하는 일: SDK를 만들고 bridge.sdk에 넣고 pause/resume/exit/뒤로가기 핸들러를 등록한 뒤 초기화한다
-            입력: mod(불러온 SDK 모듈) 출력: 초기화 Promise 체인
-            주의: 초기화 결과에 err가 있으면 이후 단계를 진행하지 않는다
-          */
           .then(function (mod) {
             var sdk = mod.createSDK();
             bridge.sdk = sdk;
-            /*
-              함수: 이름 없는 함수() - sdk pause 이벤트 핸들러
-              하는 일: SDK pause 이벤트를 받지만 아무 동작도 하지 않는다
-              입력: SDK가 주는 이벤트(사용하지 않음) 출력: 없음
-              주의: 빈 함수라 일시정지 시 저장 같은 처리는 일어나지 않는다
-            */
             sdk.on("pause", function () {});
-            /*
-              함수: 이름 없는 함수() - sdk resume 이벤트 핸들러
-              하는 일: SDK resume 이벤트를 받지만 아무 동작도 하지 않는다
-              입력: SDK가 주는 이벤트(사용하지 않음) 출력: 없음
-              주의: 빈 함수라 재개 시 복원 같은 처리는 일어나지 않는다
-            */
             sdk.on("resume", function () {});
-            /*
-              함수: 이름 없는 함수() - sdk exit 이벤트 핸들러
-              하는 일: SDK exit 이벤트를 받지만 아무 동작도 하지 않는다
-              입력: SDK가 주는 이벤트(사용하지 않음) 출력: 없음
-              주의: 빈 함수라 종료 시 정리 작업은 일어나지 않는다
-            */
             sdk.on("exit", function () {});
             if (sdk.onBackPressed)
-              /*
-                함수: 이름 없는 함수() - sdk 뒤로가기 핸들러
-                하는 일: 뒤로가기 눌림에 대해 false를 SDK에 돌려준다
-                입력: 없음(코드에서 받지 않음) 출력: false
-                주의: 반환값을 바꾸면 SDK의 뒤로가기 동작이 달라질 수 있다
-              */
               sdk.onBackPressed(function () {
                 return false;
               });
-            /*
-              함수: 이름 없는 함수(info) - SDK 초기화 완료 콜백
-              하는 일: 초기화 오류가 없으면 initialized를 true로 하고 진행률 50을 알린 뒤 게임 준비를 기다린다
-              입력: info(초기화 결과) 출력: gameReady Promise 체인 또는 undefined
-              주의: info.err가 있으면 initialized는 false로 남고 여기서 멈춘다
-            */
             return sdk.initializeAsync().then(function (info) {
               if (info && info.err) return;
               bridge.initialized = true;
               sdk.setLoadingProgress(50);
-              /*
-                함수: 이름 없는 함수() - gameReady 완료 콜백
-                하는 일: 진행률 100을 알리고 SDK의 startGameAsync를 시작한다
-                입력: 없음 출력: startGameAsync의 Promise
-                주의: 시작 실패는 바로 뒤의 빈 catch가 조용히 무시한다
-              */
               return bridge.gameReady.then(function () {
                 sdk.setLoadingProgress(100);
-                /*
-                  함수: 이름 없는 함수() - startGameAsync 실패 콜백
-                  하는 일: 게임 시작 실패를 무시한다
-                  입력: 오류(사용하지 않음) 출력: 없음
-                  주의: 실패해도 화면에 알리지 않으므로 원인 파악이 어렵다
-                */
                 return sdk.startGameAsync().catch(function () {});
               });
             });
           })
-          /*
-            함수: 이름 없는 함수() - SDK 로드 실패 콜백
-            하는 일: SDK 모듈 로드 실패를 무시하고 앱만으로 계속 동작하게 한다
-            입력: 오류(사용하지 않음) 출력: 없음
-            주의: 원스토어 밖(일반 브라우저)에서는 이 경로가 정상이다
-          */
           .catch(function () {});
       })();
     </script>
@@ -679,12 +601,6 @@
         selectedSticker = -1;
       var captionPos = { x: 0.5, y: 0.9 },
         textColor = "#ffffff";
-      /*
-        함수: $(id)
-        하는 일: id로 DOM 요소를 찾아 돌려주는 짧은 도우미다
-        입력: id(문자열) 출력: DOM 요소 또는 null
-        주의: 없는 id를 주면 null이 돌아와 이후 코드에서 오류가 날 수 있다
-      */
       function $(id) {
         return document.getElementById(id);
       }
@@ -757,37 +673,13 @@
         "#ff9f0a",
       ];
 
-      /*
-        함수: makeChips(el, names, onPick, isOn)
-        하는 일: 이름 목록으로 선택 버튼(칩)을 만들어 el에 붙이고 클릭 동작을 연결한다
-        입력: el(부모 요소), names(이름 배열), onPick(선택 콜백), isOn(선택 여부 판정) 출력: 없음
-        주의: 기존 자식을 지우지 않으므로 비어 있는 el에 한 번만 불러야 중복이 안 생긴다
-      */
       function makeChips(el, names, onPick, isOn) {
-        /*
-          함수: 이름 없는 함수(name) - names.forEach 콜백
-          하는 일: 이름 하나마다 버튼을 만들고 선택 표시와 클릭 핸들러를 붙여 el에 추가한다
-          입력: name(버튼 이름) 출력: 없음
-          주의: 클릭 핸들러가 이 name을 클로저로 기억한다
-        */
         names.forEach(function (name) {
           var b = document.createElement("button");
           b.textContent = name;
           if (isOn(name)) b.className = "on";
-          /*
-            함수: 이름 없는 함수() - 칩 버튼 클릭 핸들러
-            하는 일: onPick(name)을 부르고 선택 표시(on 클래스)를 이 버튼으로 옮긴 뒤 화면을 다시 그린다
-            입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-            주의: 선택 표시는 버튼 글자(textContent) 비교라 같은 이름이 중복되면 함께 켜질 수 있다
-          */
           b.onclick = function () {
             onPick(name);
-            /*
-              함수: 이름 없는 함수(c) - 칩 목록 forEach 콜백
-              하는 일: 버튼 c의 글자가 고른 이름과 같을 때만 on 클래스를 켠다
-              입력: c(버튼 요소) 출력: 없음
-              주의: 글자가 바뀌면 선택 표시 판정도 함께 바뀐다
-            */
             Array.prototype.forEach.call(el.children, function (c) {
               c.classList.toggle("on", c.textContent === name);
             });
@@ -800,21 +692,9 @@
       makeChips(
         $("filterChips"),
         Object.keys(FILTERS),
-        /*
-          함수: 이름 없는 함수(n) - 필터 칩 onPick 콜백
-          하는 일: 고른 필터 이름을 전역 filterName에 저장한다
-          입력: n(필터 이름) 출력: 없음
-          주의: 다시 그리기(draw, applyLiveFilter)는 칩 클릭 핸들러가 이어서 한다
-        */
         function (n) {
           filterName = n;
         },
-        /*
-          함수: 이름 없는 함수(n) - 필터 칩 isOn 콜백
-          하는 일: 이름 n이 현재 filterName과 같은지 판정한다
-          입력: n(필터 이름) 출력: true 또는 false
-          주의: 버튼을 만드는 시점의 filterName 기준으로 처음 선택 표시가 정해진다
-        */
         function (n) {
           return n === filterName;
         },
@@ -822,63 +702,27 @@
       makeChips(
         $("frameChips"),
         FRAMES,
-        /*
-          함수: 이름 없는 함수(n) - 프레임 칩 onPick 콜백
-          하는 일: 고른 프레임 이름을 전역 frameName에 저장한다
-          입력: n(프레임 이름) 출력: 없음
-          주의: 다시 그리기(draw, applyLiveFilter)는 칩 클릭 핸들러가 이어서 한다
-        */
         function (n) {
           frameName = n;
         },
-        /*
-          함수: 이름 없는 함수(n) - 프레임 칩 isOn 콜백
-          하는 일: 이름 n이 현재 frameName과 같은지 판정한다
-          입력: n(프레임 이름) 출력: true 또는 false
-          주의: 버튼을 만드는 시점의 frameName 기준으로 처음 선택 표시가 정해진다
-        */
         function (n) {
           return n === frameName;
         },
       );
-      /*
-        함수: 이름 없는 함수(c) - COLORS.forEach 콜백
-        하는 일: 글자 색상 c마다 동그라미 버튼을 만들어 colorChips에 붙인다
-        입력: c(색상 코드 문자열) 출력: 없음
-        주의: 클릭 핸들러가 이 c를 클로저로 기억한다
-      */
       COLORS.forEach(function (c) {
         var b = document.createElement("button");
         b.textContent = "●";
         b.style.color = c;
         b.style.fontSize = "24px";
-        /*
-          함수: 이름 없는 함수() - 색상 버튼 클릭 핸들러
-          하는 일: 글자 색(textColor)을 이 버튼의 색으로 바꾸고 다시 그린다
-          입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-          주의: 어느 색이 골라졌는지 버튼 표시를 따로 갱신하지 않는다
-        */
         b.onclick = function () {
           textColor = c;
           draw();
         };
         $("colorChips").appendChild(b);
       });
-      /*
-        함수: 이름 없는 함수(e) - STICKERS.forEach 콜백
-        하는 일: 스티커 이모지 e마다 버튼을 만들어 stickerGrid에 붙인다
-        입력: e(이모지 문자열) 출력: 없음
-        주의: 클릭 핸들러가 이 e를 클로저로 기억한다
-      */
       STICKERS.forEach(function (e) {
         var b = document.createElement("button");
         b.textContent = e;
-        /*
-          함수: 이름 없는 함수() - 스티커 버튼 클릭 핸들러
-          하는 일: 사진이 있으면 가운데에 스티커를 추가하고 선택한 뒤 다시 그린다
-          입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-          주의: 사진이 없으면 안내만 띄우고 끝난다. 좌표는 0.5 비율, 크기는 슬라이더 값(px)이다
-        */
         b.onclick = function () {
           if (!img) {
             $("status").textContent = "먼저 사진을 올려주세요";
@@ -896,35 +740,11 @@
         };
         $("stickerGrid").appendChild(b);
       });
-      /*
-        함수: 이름 없는 함수(b) - 탭 버튼 forEach 콜백
-        하는 일: 탭 버튼 b에 클릭 핸들러를 등록한다
-        입력: b(탭 버튼 요소) 출력: 없음
-        주의: 핸들러가 이 b와 b.dataset.tab을 클로저로 기억한다
-      */
       document.querySelectorAll(".tabs button").forEach(function (b) {
-        /*
-          함수: 이름 없는 함수() - 탭 버튼 클릭 핸들러
-          하는 일: 모든 탭과 패널의 on을 끄고 누른 탭과 그 패널만 켠다
-          입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-          주의: panel- 뒤에 data-tab 값을 붙인 id의 패널이 없으면 오류가 난다
-        */
         b.onclick = function () {
-          /*
-            함수: 이름 없는 함수(x) - 탭 목록 forEach 콜백
-            하는 일: 탭 버튼 x에서 on 클래스를 제거한다
-            입력: x(탭 버튼 요소) 출력: 없음
-            주의: 전부 끈 뒤 누른 탭만 다시 켜는 방식이다
-          */
           document.querySelectorAll(".tabs button").forEach(function (x) {
             x.classList.remove("on");
           });
-          /*
-            함수: 이름 없는 함수(x) - 패널 목록 forEach 콜백
-            하는 일: 패널 x에서 on 클래스를 제거한다
-            입력: x(패널 요소) 출력: 없음
-            주의: 전부 끈 뒤 해당 패널만 다시 켜는 방식이다
-          */
           document.querySelectorAll(".panel").forEach(function (x) {
             x.classList.remove("on");
           });
@@ -933,12 +753,6 @@
         };
       });
 
-      /*
-        함수: placeholder()
-        하는 일: 사진이 없을 때 캔버스에 어두운 배경과 안내 문구를 그린다
-        입력: 없음 출력: 없음(캔버스에 그림)
-        주의: 캔버스 크기는 바꾸지 않고 현재 크기 그대로 그린다
-      */
       function placeholder() {
         ctx.fillStyle = "#1c1c1c";
         ctx.fillRect(0, 0, cv.width, cv.height);
@@ -947,12 +761,6 @@
         ctx.textAlign = "center";
         ctx.fillText("사진이 여기에 보여요", cv.width / 2, cv.height / 2);
       }
-      /*
-        함수: baseFilter()
-        하는 일: 밝기/대비/채도 슬라이더 값으로 CSS 필터 문자열을 만든다
-        입력: 없음(슬라이더 값을 읽음) 출력: 필터 문자열
-        주의: 값 검사를 하지 않으므로 슬라이더 범위가 곧 허용 범위다
-      */
       function baseFilter() {
         return (
           "brightness(" +
@@ -964,12 +772,6 @@
           "%)"
         );
       }
-      /*
-        함수: draw()
-        하는 일: 사진, 필터, 피부 보정, 스티커, 글자, 프레임을 캔버스에 전부 다시 그린다
-        입력: 없음(전역 상태와 슬라이더 값을 읽음) 출력: 없음(캔버스 갱신)
-        주의: 사진이 없으면 placeholder만 그린다. 캔버스 크기를 다시 정하므로 매번 처음부터 그려진다. 선택된 스티커의 점선 테두리도 함께 그려진다
-      */
       function draw() {
         if (!img) {
           placeholder();
@@ -1002,12 +804,6 @@
         }
         ctx.restore();
         ctx.filter = "none";
-        /*
-          함수: 이름 없는 함수(s, i) - stickers.forEach 콜백
-          하는 일: 스티커 s를 비율 좌표 위치에 그리고, 선택된 스티커면 점선 테두리를 두른다
-          입력: s(스티커 객체), i(순번) 출력: 없음
-          주의: 좌표는 0~1 비율이고 크기는 px라 캔버스 크기가 바뀌면 상대 크기가 달라진다
-        */
         stickers.forEach(function (s, i) {
           ctx.font = s.size + "px sans-serif";
           ctx.textAlign = "center";
@@ -1057,22 +853,10 @@
           }
         }
       }
-      /*
-        함수: loadFile(file) - 처음 정의
-        하는 일: 파일을 이미지로 불러와 img에 넣고 회전/스티커를 초기화한 뒤 다시 그린다
-        입력: file(선택한 파일) 출력: 없음
-        주의: 아래쪽에서 loadFile이 다시 정의되므로 실제로 쓰이는 것은 그쪽이다. 이 원본은 _origLoad에 보관만 되고 호출되지 않는다
-      */
       function loadFile(file) {
         if (!file) return;
         var url = URL.createObjectURL(file);
         var image = new Image();
-        /*
-          함수: 이름 없는 함수() - 이미지 onload 핸들러(처음 loadFile)
-          하는 일: 불러온 이미지를 img에 넣고 상태를 초기화한 뒤 그리고 안내를 바꾼다
-          입력: load 이벤트(사용하지 않음) 출력: 없음
-          주의: 다 쓴 임시 주소(object URL)를 여기서 해제한다
-        */
         image.onload = function () {
           img = image;
           rotation = 0;
@@ -1082,32 +866,14 @@
           $("status").textContent = "마음에 드는 필터를 골라보세요";
           URL.revokeObjectURL(url);
         };
-        /*
-          함수: 이름 없는 함수() - 이미지 onerror 핸들러(처음 loadFile)
-          하는 일: 사진을 못 불러왔다는 안내를 띄운다
-          입력: error 이벤트(사용하지 않음) 출력: 없음
-          주의: 임시 주소(object URL)를 해제하지 않는다
-        */
         image.onerror = function () {
           $("status").textContent = "사진을 못 불러왔어요";
         };
         image.src = url;
       }
-      /*
-        함수: 이름 없는 함수(e) - fileInput change 핸들러
-        하는 일: 갤러리에서 고른 첫 번째 파일을 loadFile로 넘긴다
-        입력: e(change 이벤트) 출력: 없음
-        주의: 선택을 취소하면 파일이 없어 loadFile이 그냥 돌아간다. 입력값 초기화를 하지 않아 같은 파일 재선택 시 change가 안 뜰 수 있다
-      */
       $("fileInput").addEventListener("change", function (e) {
         loadFile(e.target.files[0]);
       });
-      /*
-        함수: 이름 없는 함수(e) - cameraInput change 핸들러
-        하는 일: 카메라로 찍어 넘어온 첫 번째 파일을 loadFile로 넘긴다
-        입력: e(change 이벤트) 출력: 없음
-        주의: 선택을 취소하면 파일이 없어 loadFile이 그냥 돌아간다. 입력값 초기화를 하지 않아 같은 파일 재선택 시 change가 안 뜰 수 있다
-      */
       $("cameraInput").addEventListener("change", function (e) {
         loadFile(e.target.files[0]);
       });
@@ -1118,30 +884,12 @@
         "contrast",
         "saturate",
         "textSize",
-      /*
-        함수: 이름 없는 함수(id) - 슬라이더 id 목록 forEach 콜백
-        하는 일: id에 해당하는 슬라이더에 input 핸들러를 등록한다
-        입력: id(슬라이더 요소 id) 출력: 없음
-        주의: 목록에 있는 슬라이더만 대상이다. 글자와 스티커 크기는 따로 등록한다
-      */
       ].forEach(function (id) {
-        /*
-          함수: 이름 없는 함수() - 슬라이더 input 핸들러
-          하는 일: 슬라이더가 움직일 때마다 캔버스와 카메라 미리보기를 다시 그린다
-          입력: input 이벤트(사용하지 않음) 출력: 없음
-          주의: 값은 draw와 applyLiveFilter가 DOM에서 직접 읽는다
-        */
         $(id).addEventListener("input", function () {
           draw();
           applyLiveFilter();
         });
       });
-      /*
-        함수: applyLiveFilter()
-        하는 일: 현재 필터와 보정 값을 카메라 미리보기 영상(cam)의 CSS 필터로 적용한다
-        입력: 없음(전역 상태와 슬라이더 값을 읽음) 출력: 없음
-        주의: 필터 세기(filterAmt)는 미리보기에 반영되지 않고, 피부 보정 계수도 draw와 다르다
-      */
       function applyLiveFilter() {
         var f = baseFilter();
         if (FILTERS[filterName]) f += " " + FILTERS[filterName];
@@ -1155,41 +903,17 @@
             "%)";
         $("cam").style.filter = f;
       }
-      /*
-        함수: draw - caption input 이벤트 핸들러 등록
-        하는 일: 글자 입력이 바뀔 때마다 draw를 불러 캔버스를 다시 그린다
-        입력: input 이벤트(draw는 사용하지 않음) 출력: 없음
-        주의: 새 함수가 아니라 위에 정의된 draw를 핸들러로 등록하는 줄이다
-      */
       $("caption").addEventListener("input", draw);
-      /*
-        함수: 이름 없는 함수() - stickerSize input 핸들러
-        하는 일: 선택된 스티커가 있으면 그 크기를 슬라이더 값으로 바꾸고 다시 그린다
-        입력: input 이벤트, this는 슬라이더 요소 출력: 없음
-        주의: this를 쓰므로 화살표 함수로 바꾸면 깨진다. 선택이 없으면 새 스티커의 기본 크기로만 쓰인다
-      */
       $("stickerSize").addEventListener("input", function () {
         if (selectedSticker >= 0) {
           stickers[selectedSticker].size = Number(this.value);
           draw();
         }
       });
-      /*
-        함수: 이름 없는 함수() - rotateBtn 클릭 핸들러
-        하는 일: 회전 각도를 90도씩 돌리고 다시 그린다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: 사진이 없어도 각도 값은 바뀌지만 새 사진을 불러오면 0으로 초기화된다
-      */
       $("rotateBtn").onclick = function () {
         rotation = (rotation + 90) % 360;
         draw();
       };
-      /*
-        함수: 이름 없는 함수() - resetBtn 클릭 핸들러
-        하는 일: 회전, 필터, 프레임, 스티커, 슬라이더, 글자를 처음 상태로 되돌리고 다시 그린다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: 사진 자체와 스티커 크기, 플래시/비율/타이머/카메라 방향은 초기화하지 않는다
-      */
       $("resetBtn").onclick = function () {
         rotation = 0;
         filterName = "원본";
@@ -1205,33 +929,15 @@
         $("textSize").value = 64;
         textColor = "#ffffff";
         captionPos = { x: 0.5, y: 0.9 };
-        /*
-          함수: 이름 없는 함수(c) - 필터 칩 목록 forEach 콜백(초기화)
-          하는 일: 필터 버튼 c의 글자가 원본일 때만 on 클래스를 켠다
-          입력: c(버튼 요소) 출력: 없음
-          주의: 선택 표시 판정은 버튼 글자(textContent) 기준이다
-        */
         Array.prototype.forEach.call($("filterChips").children, function (c) {
           c.classList.toggle("on", c.textContent === "원본");
         });
-        /*
-          함수: 이름 없는 함수(c) - 프레임 칩 목록 forEach 콜백(초기화)
-          하는 일: 프레임 버튼 c의 글자가 없음일 때만 on 클래스를 켠다
-          입력: c(버튼 요소) 출력: 없음
-          주의: 선택 표시 판정은 버튼 글자(textContent) 기준이다
-        */
         Array.prototype.forEach.call($("frameChips").children, function (c) {
           c.classList.toggle("on", c.textContent === "없음");
         });
         draw();
         applyLiveFilter();
       };
-      /*
-        함수: 이름 없는 함수() - delStickerBtn 클릭 핸들러
-        하는 일: 선택된 스티커 하나를 지우고 선택을 해제한 뒤 다시 그린다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: 선택된 스티커가 없으면 아무 일도 하지 않는다
-      */
       $("delStickerBtn").onclick = function () {
         if (selectedSticker >= 0) {
           stickers.splice(selectedSticker, 1);
@@ -1239,23 +945,11 @@
           draw();
         }
       };
-      /*
-        함수: 이름 없는 함수() - clearStickerBtn 클릭 핸들러
-        하는 일: 스티커를 전부 지우고 선택을 해제한 뒤 다시 그린다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: 되돌리기 기능이 없어 지우면 복구할 수 없다
-      */
       $("clearStickerBtn").onclick = function () {
         stickers = [];
         selectedSticker = -1;
         draw();
       };
-      /*
-        함수: 이름 없는 함수() - saveBtn 클릭 핸들러
-        하는 일: 선택 테두리를 빼고 다시 그린 뒤 캔버스를 JPEG로 변환해 저장을 시작한다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: 사진이 없으면 안내만 띄운다. 실제 저장은 toBlob 콜백에서 비동기로 이어진다
-      */
       $("saveBtn").onclick = function () {
         if (!img) {
           $("status").textContent = "먼저 사진을 올려주세요";
@@ -1265,12 +959,6 @@
         selectedSticker = -1;
         draw();
         cv.toBlob(
-          /*
-            함수: 이름 없는 함수(blob) - 캔버스 toBlob 콜백
-            하는 일: 선택 상태를 되돌리고, 공유가 가능하면 공유창으로, 아니면 다운로드로 photo.jpg를 저장한다
-            입력: blob(JPEG 데이터) 출력: 없음
-            주의: blob이 null인 경우를 검사하지 않는다. 공유를 취소하면 조용히 끝나고 안내도 바뀌지 않는다
-          */
           function (blob) {
             selectedSticker = keep;
             draw();
@@ -1278,33 +966,15 @@
             if (navigator.canShare && navigator.canShare({ files: [file] })) {
               navigator
                 .share({ files: [file] })
-                /*
-                  함수: 이름 없는 함수() - 공유 성공 콜백
-                  하는 일: 공유가 끝나면 저장했다는 안내를 띄운다
-                  입력: 공유 결과(사용하지 않음) 출력: 없음
-                  주의: 실제 갤러리 저장 여부는 사용자가 고른 공유 대상에 달려 있다
-                */
                 .then(function () {
                   $("status").textContent = "사진을 저장했어요";
                 })
-                /*
-                  함수: 이름 없는 함수() - 공유 실패/취소 콜백
-                  하는 일: 공유 취소나 실패를 무시한다
-                  입력: 오류(사용하지 않음) 출력: 없음
-                  주의: 안내 문구가 바뀌지 않으므로 실패를 알 수 없다
-                */
                 .catch(function () {});
             } else {
               var a = document.createElement("a");
               a.href = URL.createObjectURL(blob);
               a.download = "photo.jpg";
               a.click();
-              /*
-                함수: 이름 없는 함수() - setTimeout 콜백(다운로드 주소 해제)
-                하는 일: 4초 뒤 다운로드용 임시 주소를 해제한다
-                입력: 없음 출력: 없음
-                주의: 다운로드가 시작되기 전에 해제되지 않도록 늦춰 둔 것이다
-              */
               setTimeout(function () {
                 URL.revokeObjectURL(a.href);
               }, 4000);
@@ -1317,12 +987,6 @@
       };
 
       var dragging = null;
-      /*
-        함수: canvasPos(e)
-        하는 일: 터치/마우스 위치를 캔버스 안 0~1 비율 좌표로 바꿔 돌려준다
-        입력: e(터치 또는 마우스 이벤트) 출력: x와 y를 담은 객체
-        주의: object-fit 여백(letterbox)을 보정한다. 캔버스 밖을 누르면 0~1 범위를 벗어난 값이 나올 수 있다
-      */
       function canvasPos(e) {
         var r = cv.getBoundingClientRect();
         var t = e.touches ? e.touches[0] : e;
@@ -1333,12 +997,6 @@
           oy = r.top + (r.height - dh) / 2;
         return { x: (t.clientX - ox) / dw, y: (t.clientY - oy) / dh };
       }
-      /*
-        함수: startDrag(e)
-        하는 일: 누른 위치의 스티커나 글자를 잡아 끌기 시작하고, 빈 곳이면 선택을 해제한다
-        입력: e(터치 또는 마우스 이벤트) 출력: 없음
-        주의: 스티커는 위에 있는 것부터 검사한다. 글자는 x 위치를 보지 않고 y 차이 0.08 이내면 잡힌다
-      */
       function startDrag(e) {
         if (!img) return;
         var p = canvasPos(e);
@@ -1369,12 +1027,6 @@
         selectedSticker = -1;
         draw();
       }
-      /*
-        함수: moveDrag(e)
-        하는 일: 끄는 중인 스티커나 글자를 손가락/마우스 위치로 옮기고 다시 그린다
-        입력: e(터치 또는 마우스 이벤트) 출력: 없음
-        주의: 좌표는 0~1로 잘라 넣는다. 끌고 있는 대상이 없으면 아무 일도 하지 않는다
-      */
       function moveDrag(e) {
         if (!dragging) return;
         var p = canvasPos(e);
@@ -1388,49 +1040,13 @@
         draw();
         e.preventDefault();
       }
-      /*
-        함수: startDrag - 캔버스 touchstart 핸들러 등록
-        하는 일: 캔버스를 터치하면 startDrag가 끌기를 시작하게 등록한다
-        입력: touch 이벤트 출력: 없음
-        주의: passive가 false라 startDrag 안에서 preventDefault를 쓸 수 있다. 새 함수가 아니라 등록 줄이다
-      */
       cv.addEventListener("touchstart", startDrag, { passive: false });
-      /*
-        함수: moveDrag - 캔버스 touchmove 핸들러 등록
-        하는 일: 터치한 채 움직이면 moveDrag가 대상을 옮기게 등록한다
-        입력: touch 이벤트 출력: 없음
-        주의: passive가 false라 moveDrag 안에서 preventDefault를 쓸 수 있다. 새 함수가 아니라 등록 줄이다
-      */
       cv.addEventListener("touchmove", moveDrag, { passive: false });
-      /*
-        함수: 이름 없는 함수() - 캔버스 touchend 핸들러
-        하는 일: 터치를 떼면 끌기 상태를 끝낸다
-        입력: touch 이벤트(사용하지 않음) 출력: 없음
-        주의: 스티커 선택 자체는 그대로 유지된다
-      */
       cv.addEventListener("touchend", function () {
         dragging = null;
       });
-      /*
-        함수: startDrag - 캔버스 mousedown 핸들러 등록
-        하는 일: 캔버스를 마우스로 누르면 startDrag가 끌기를 시작하게 등록한다
-        입력: 마우스 이벤트 출력: 없음
-        주의: 새 함수가 아니라 위에 정의된 startDrag를 등록하는 줄이다
-      */
       cv.addEventListener("mousedown", startDrag);
-      /*
-        함수: moveDrag - 캔버스 mousemove 핸들러 등록
-        하는 일: 마우스를 움직이면 moveDrag가 대상을 옮기게 등록한다
-        입력: 마우스 이벤트 출력: 없음
-        주의: 끄는 중이 아니면 moveDrag가 바로 돌아간다. 새 함수가 아니라 등록 줄이다
-      */
       cv.addEventListener("mousemove", moveDrag);
-      /*
-        함수: 이름 없는 함수() - 캔버스 mouseup 핸들러
-        하는 일: 마우스 버튼을 떼면 끌기 상태를 끝낸다
-        입력: 마우스 이벤트(사용하지 않음) 출력: 없음
-        주의: 캔버스 밖에서 떼면 이 핸들러가 안 불려 끌기 상태가 남을 수 있다
-      */
       cv.addEventListener("mouseup", function () {
         dragging = null;
       });
@@ -1441,12 +1057,6 @@
         ratioMode = "3:4",
         timerSec = 0,
         capturing = false;
-      /*
-        함수: startCamera()
-        하는 일: 기존 카메라를 끄고 현재 방향(facing)으로 카메라를 다시 켠다
-        입력: 없음(전역 facing을 읽음) 출력: 없음(Promise를 돌려주지 않음)
-        주의: 카메라 권한과 안전한 연결(HTTPS 등)이 필요하다. 해상도는 ideal이라 실제와 다를 수 있다
-      */
       function startCamera() {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           $("status").textContent =
@@ -1454,12 +1064,6 @@
           return;
         }
         if (stream)
-          /*
-            함수: 이름 없는 함수(t) - 기존 스트림 트랙 forEach 콜백
-            하는 일: 기존 카메라 트랙 t를 멈춘다
-            입력: t(미디어 트랙) 출력: 없음
-            주의: stream 변수는 새 카메라가 성공했을 때 교체된다
-          */
           stream.getTracks().forEach(function (t) {
             t.stop();
           });
@@ -1472,12 +1076,6 @@
             },
             audio: false,
           })
-          /*
-            함수: 이름 없는 함수(s) - getUserMedia 성공 콜백
-            하는 일: 새 스트림을 cam 영상에 연결하고, 앞 카메라면 좌우 반전 표시를 켠다
-            입력: s(카메라 스트림) 출력: 없음
-            주의: 사진 편집 중이면 안내 문구를 바꾸지 않는다. 화면 전환은 showCamera가 맡는다
-          */
           .then(function (s) {
             stream = s;
             $("startOverlay").style.display = "none";
@@ -1486,24 +1084,12 @@
             v.className = facing === "user" ? "mirror" : "";
             if (!img) $("status").textContent = "셔터를 눌러 찍어보세요";
           })
-          /*
-            함수: 이름 없는 함수() - getUserMedia 실패 콜백
-            하는 일: 카메라 권한 안내를 띄우고, 사진이 없으면 시작 안내 화면을 보여준다
-            입력: 오류(사용하지 않음) 출력: 없음
-            주의: 권한 거부와 장치 없음 등 실패 원인을 구분하지 않는다
-          */
           .catch(function () {
             $("status").textContent =
               "카메라 권한이 필요해요. 갤러리에서 골라도 돼요";
             if (!img) $("startOverlay").style.display = "flex";
           });
       }
-      /*
-        함수: showCamera()
-        하는 일: 편집 중인 사진을 버리고 카메라 촬영 화면으로 돌아간다
-        입력: 클릭 이벤트(closeBtn에서 넘어오지만 사용하지 않음) 출력: 없음
-        주의: 필터, 프레임, 슬라이더 값은 유지된다. 스트림이 없으면 startCamera를 부른다
-      */
       function showCamera() {
         img = null;
         stickers = [];
@@ -1517,12 +1103,6 @@
           : "카메라를 켜는 중이에요";
         if (!stream) startCamera();
       }
-      /*
-        함수: showPhoto()
-        하는 일: 카메라를 숨기고 사진 캔버스를 보여준 뒤 다시 그린다
-        입력: 없음 출력: 없음
-        주의: img를 넣는 일은 부르는 쪽(불러오기/촬영 완료)이 먼저 해야 한다. img가 없으면 빈 안내 화면이 그려진다
-      */
       function showPhoto() {
         $("startOverlay").style.display = "none";
         $("cam").style.display = "none";
@@ -1530,12 +1110,6 @@
         $("shutterLabel").textContent = "저장";
         draw();
       }
-      /*
-        함수: capture()
-        하는 일: 카메라 영상을 비율에 맞게 가운데로 잘라 사진(img)으로 만든다
-        입력: 없음(카메라 영상과 전역 설정을 읽음) 출력: 없음
-        주의: 미리보기 필터는 사진 픽셀에 들어가지 않고 draw에서 다시 적용된다. 앞 카메라는 좌우를 뒤집어 저장한다
-      */
       function capture() {
         var v = $("cam");
         if (!v.videoWidth) {
@@ -1564,12 +1138,6 @@
         }
         octx.drawImage(v, sx, sy, cw, ch, 0, 0, off.width, off.height);
         var image = new Image();
-        /*
-          함수: 이름 없는 함수() - 촬영 이미지 onload 핸들러
-          하는 일: 찍힌 사진을 img에 넣고 상태를 초기화한 뒤 사진 화면으로 바꾼다
-          입력: load 이벤트(사용하지 않음) 출력: 없음
-          주의: 글자와 필터 설정은 유지된다
-        */
         image.onload = function () {
           img = image;
           rotation = 0;
@@ -1580,30 +1148,12 @@
         };
         image.src = off.toDataURL("image/jpeg", 0.95);
       }
-      /*
-        함수: doCapture()
-        하는 일: 타이머가 있으면 카운트다운 뒤에, 없으면 바로 촬영을 실행한다
-        입력: 없음(전역 timerSec, capturing을 읽음) 출력: 없음
-        주의: 카운트다운 중에는 다시 눌러도 무시된다
-      */
       function doCapture() {
         if (capturing) return;
-        /*
-          함수: run() - doCapture 안의 촬영 실행 함수
-          하는 일: 플래시 효과를 잠깐 보여주고 capture를 부른 뒤 촬영 중 표시를 끈다
-          입력: 없음 출력: 없음
-          주의: capture가 실패해도 capturing은 false로 돌아간다
-        */
         var run = function () {
           if (flashOn) {
             var fo = $("flashOverlay");
             fo.style.opacity = "1";
-            /*
-              함수: 이름 없는 함수() - setTimeout 콜백(플래시 끄기)
-              하는 일: 120ms 뒤 흰 플래시 화면 효과를 끈다
-              입력: 없음 출력: 없음
-              주의: 실제 카메라 조명이 아니라 화면 효과일 뿐이다
-            */
             setTimeout(function () {
               fo.style.opacity = "0";
             }, 120);
@@ -1617,12 +1167,6 @@
             cd = $("countdown");
           cd.style.display = "flex";
           cd.textContent = left;
-          /*
-            함수: 이름 없는 함수() - setInterval 콜백(카운트다운)
-            하는 일: 1초마다 남은 숫자를 줄이고, 0이 되면 카운트다운을 숨기고 촬영한다
-            입력: 없음 출력: 없음
-            주의: 남은 시간(left)은 클로저로 기억한다
-          */
           var iv = setInterval(function () {
             left--;
             if (left <= 0) {
@@ -1633,22 +1177,10 @@
           }, 1000);
         } else run();
       }
-      /*
-        함수: 이름 없는 함수() - shutter 클릭 핸들러
-        하는 일: 사진이 없으면 촬영하고, 사진이 있으면 저장 버튼을 누른 것으로 처리한다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: 버튼 동작은 img 유무로 갈리며 shutterLabel 글자와 함께 바뀐다
-      */
       $("shutter").onclick = function () {
         if (!img) doCapture();
         else $("saveBtn").click();
       };
-      /*
-        함수: 이름 없는 함수() - flipBtn 클릭 핸들러
-        하는 일: 사진이 있으면 사진을 90도 돌리고, 없으면 앞/뒤 카메라를 바꾼다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: 사진 편집 중에는 카메라 전환이 아니라 돌리기로 동작한다
-      */
       $("flipBtn").onclick = function () {
         if (img) {
           rotation = (rotation + 90) % 360;
@@ -1660,42 +1192,18 @@
         $("status").textContent =
           facing === "user" ? "앞 카메라예요" : "뒤 카메라예요";
       };
-      /*
-        함수: showCamera - closeBtn 클릭 핸들러 등록
-        하는 일: 닫기 버튼을 누르면 showCamera로 카메라 화면에 돌아가게 등록한다
-        입력: 클릭 이벤트(showCamera는 사용하지 않음) 출력: 없음
-        주의: 편집 중인 사진이 초기화된다. 새 함수가 아니라 등록 줄이다
-      */
       $("closeBtn").onclick = showCamera;
-      /*
-        함수: 이름 없는 함수() - flashBtn 클릭 핸들러
-        하는 일: 플래시 켜짐/꺼짐을 바꾸고 버튼 투명도와 안내를 갱신한다
-        입력: 클릭 이벤트, this는 버튼 요소 출력: 없음
-        주의: this를 쓰므로 화살표 함수로 바꾸면 깨진다. 실제 조명이 아닌 화면 효과다
-      */
       $("flashBtn").onclick = function () {
         flashOn = !flashOn;
         this.style.opacity = flashOn ? "1" : "0.35";
         $("status").textContent = flashOn ? "플래시 켜짐" : "플래시 꺼짐";
       };
       $("flashBtn").style.opacity = "0.35";
-      /*
-        함수: 이름 없는 함수() - ratioBtn 클릭 핸들러
-        하는 일: 촬영 비율을 3:4, 1:1, 전체 순서로 돌리고 안내를 띄운다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: 미리보기 화면 비율은 바뀌지 않고 촬영할 때 잘라내는 비율에만 적용된다
-      */
       $("ratioBtn").onclick = function () {
         ratioMode =
           ratioMode === "3:4" ? "1:1" : ratioMode === "1:1" ? "전체" : "3:4";
         $("status").textContent = "사진 비율 " + ratioMode;
       };
-      /*
-        함수: 이름 없는 함수() - timerBtn 클릭 핸들러
-        하는 일: 타이머를 0초, 3초, 5초 순서로 돌리고 버튼 투명도와 안내를 갱신한다
-        입력: 클릭 이벤트, this는 버튼 요소 출력: 없음
-        주의: this를 쓰므로 화살표 함수로 바꾸면 깨진다
-      */
       $("timerBtn").onclick = function () {
         timerSec = timerSec === 0 ? 3 : timerSec === 3 ? 5 : 0;
         this.style.opacity = timerSec ? "1" : "0.35";
@@ -1704,32 +1212,14 @@
           : "타이머 꺼짐";
       };
       $("timerBtn").style.opacity = "0.35";
-      /*
-        함수: 이름 없는 함수() - beautyBtn 클릭 핸들러
-        하는 일: 뷰티 탭 버튼을 대신 눌러 뷰티 패널을 연다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: data-tab이 beauty인 탭 버튼이 없으면 오류가 난다
-      */
       $("beautyBtn").onclick = function () {
         document.querySelector('[data-tab="beauty"]').click();
       };
       var _origLoad = loadFile;
-      /*
-        함수: loadFile(file) - 다시 정의(실제로 쓰이는 버전)
-        하는 일: 파일을 이미지로 불러와 img에 넣고 초기화한 뒤 사진 화면으로 바꾼다
-        입력: file(선택한 파일) 출력: 없음
-        주의: 처음 정의와 달리 showPhoto를 부른다. 이벤트 핸들러들이 호출 시점에 loadFile을 찾으므로 이 버전이 적용된다
-      */
       loadFile = function (file) {
         if (!file) return;
         var url = URL.createObjectURL(file);
         var image = new Image();
-        /*
-          함수: 이름 없는 함수() - 이미지 onload 핸들러(다시 정의한 loadFile)
-          하는 일: 불러온 이미지를 img에 넣고 초기화한 뒤 사진 화면으로 바꾸고 안내를 띄운다
-          입력: load 이벤트(사용하지 않음) 출력: 없음
-          주의: 다 쓴 임시 주소(object URL)를 여기서 해제한다
-        */
         image.onload = function () {
           img = image;
           rotation = 0;
@@ -1739,33 +1229,15 @@
           $("status").textContent = "마음에 드는 필터를 골라보세요";
           URL.revokeObjectURL(url);
         };
-        /*
-          함수: 이름 없는 함수() - 이미지 onerror 핸들러(다시 정의한 loadFile)
-          하는 일: 사진을 못 불러왔다는 안내를 띄운다
-          입력: error 이벤트(사용하지 않음) 출력: 없음
-          주의: 임시 주소(object URL)를 해제하지 않는다
-        */
         image.onerror = function () {
           $("status").textContent = "사진을 못 불러왔어요";
         };
         image.src = url;
       };
-      /*
-        함수: 이름 없는 함수() - retryCamBtn 클릭 핸들러
-        하는 일: 시작 안내 화면을 숨기고 카메라를 다시 켜 본다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: 다시 실패하면 사진이 없을 때 안내 화면이 다시 나타난다
-      */
       $("retryCamBtn").onclick = function () {
         $("startOverlay").style.display = "none";
         startCamera();
       };
-      /*
-        함수: 이름 없는 함수() - pickPhotoBtn 클릭 핸들러
-        하는 일: 파일 선택 창(fileInput)을 연다
-        입력: 클릭 이벤트(사용하지 않음) 출력: 없음
-        주의: 고른 파일 처리는 fileInput의 change 핸들러가 맡는다
-      */
       $("pickPhotoBtn").onclick = function () {
         $("fileInput").click();
       };
